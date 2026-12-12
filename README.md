@@ -30,6 +30,19 @@ A production checkout-automation system built in **Go**, pairing a desktop clien
 | `server/eclipse-server/` | Go WebSocket server: license validation, Redis subscriber → broadcast, version + update-push endpoints |
 | `server/eclipse-railway/` | Railway deployment config for the serverside monitor |
 
+## 🔍 Where the Shape / anti-bot work lives
+
+The two browser-harvesters that defeat the retailer's bot-defense are the core of this project:
+
+| Harvester | GUI entry point | Worker source | Orchestration |
+|-----------|-----------------|---------------|---------------|
+| **Login harvester** (account OTP login via anti-detect browser) | Accounts tab → *Camoufox OTP Login* (`client/frontend/src/pages/Accounts.jsx`) | **`client/shape3_harvester/login_harvest_worker.py`** (+ `harvest.py`, `harvest_session.py`, `patch_corebundle.py`) | `app.go` `RequestOTPLogin` → `controller/manager.go` `findLoginWorker()` |
+| **Shape 3 harvester** (ATC cookie generation) | Harvesters tab → *Shape 3 (ATC — Firefox)* (`client/frontend/src/pages/Harvesters.jsx`) | **`client/shape3_harvester/shape3_worker.py`** (911 lines — Camoufox/Playwright) | `controller/manager.go` `StartShape3HarvesterConfig()` |
+
+The networking side — switching the TLS client to a **Firefox_135 JA4 fingerprint** when a `shape3-atc` cookie is applied — is in **`client/internal/worker/checkout_worker.go`**.
+
+**On the binaries:** the production build compiles these Python workers into `.exe` via PyInstaller/CI (see the `//go:build embed_shape3` embeds in `client/internal/embedded/`); in development the Go launcher runs the `.py` source directly. The compiled `.exe` are intentionally excluded from this sanitized snapshot — the real logic is the Python source above. `client/internal/harvester` and `client/internal/cookiefarmer` are the **legacy Shape 1/2** path, superseded by Shape 3.
+
 ## Engineering highlights
 
 - **Sub-20ms alert distribution** from a central monitor to all clients via Redis pub/sub → WebSocket fan-out, with automatic fallback to local Redis if the server is unreachable (zero breaking changes to the client).

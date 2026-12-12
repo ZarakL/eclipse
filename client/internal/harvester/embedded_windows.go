@@ -14,7 +14,9 @@ import (
 )
 
 // Embed the harvester binary at compile time
-//go:embed ShapeHarvester.exe
+// NOTE: CI embeds ShapeHarvester.exe here. Legacy Shape 1/2 harvester —
+// superseded by the Shape 3 Camoufox worker (see shape3_harvester/). Binary
+// is CI-built and excluded from this sanitized snapshot.
 var harvesterBinary []byte
 
 var (

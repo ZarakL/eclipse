@@ -13,13 +13,13 @@ import (
 )
 
 // Embed all three binaries
-//go:embed main.exe
+// NOTE: CI embeds main.exe (legacy cookie-farmer). Built in CI, excluded from this snapshot.
 var farmerGoBinary []byte
 
-//go:embed capture-login.exe
+// NOTE: CI embeds capture-login.exe. Built in CI, excluded from this snapshot.
 var captureLoginBinary []byte
 
-//go:embed refresh-token.exe
+// NOTE: CI embeds refresh-token.exe. Built in CI, excluded from this snapshot.
 var refreshTokenBinary []byte
 
 var (
