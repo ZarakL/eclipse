@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eclipse Admin Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff4444;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.connected {
+            background: #00ff88;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-card h3 {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-card .value {
+            font-size: 36px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .feature-toggles {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .toggle-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .toggle-info h3 {
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .toggle-info p {
+            font-size: 13px;
+            color: #888;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 32px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #444;
+            transition: 0.3s;
+            border-radius: 32px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 24px;
+            width: 24px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: #00ff88;
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(28px);
+        }
+
+        .clients-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .clients-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .clients-header h2 {
+            font-size: 18px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 16px 20px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.03);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #888;
+        }
+
+        td {
+            font-size: 14px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        tr:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .empty-state {
+            padding: 60px 20px;
+            text-align: center;
+            color: #666;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .toast {
+            background: rgba(30, 30, 50, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .toast.connected {
+            border-left: 4px solid #00ff88;
+        }
+
+        .toast.disconnected {
+            border-left: 4px solid #ff4444;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .truncate {
+            max-width: 150px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Eclipse Admin Dashboard</h1>
+            <div class="status-indicator">
+                <div class="status-dot" id="wsStatus"></div>
+                <span id="wsStatusText">Disconnected</span>
+            </div>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Connected Clients</h3>
+                <div class="value" id="clientCount">0</div>
+            </div>
+        </div>
+
+        <div class="feature-toggles">
+            <div class="toggle-card">
+                <div class="toggle-info">
+                    <h3>API Harvester</h3>
+                    <p>Enable/disable API harvesting for all clients</p>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-api_harvester" checked onchange="toggleFeature('api_harvester', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="toggle-card">
+                <div class="toggle-info">
+                    <h3>Serverside Monitor</h3>
+                    <p>Enable/disable serverside monitoring for all clients</p>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-monitor" checked onchange="toggleFeature('monitor', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="toggle-card">
+                <div class="toggle-info">
+                    <h3>Shape API Cookie Limit</h3>
+                    <p>Max cookies per client pool (applies to all clients instantly)</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <input type="number" id="config-shape_api_cookie_limit" value="50" min="1" max="500"
+                           style="width: 80px; padding: 6px 10px; border-radius: 6px; border: 1px solid #333; background: #1a1a2e; color: #fff; font-size: 14px; text-align: center;"
+                           onchange="updateConfig('shape_api_cookie_limit', parseInt(this.value))">
+                    <span style="color: #888; font-size: 12px;">cookies</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="clients-section">
+            <div class="clients-header">
+                <h2>Connected Clients</h2>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>License Key</th>
+                        <th>Member ID</th>
+                        <th>Hardware ID</th>
+                        <th>Connected</th>
+                    </tr>
+                </thead>
+                <tbody id="clientsTable">
+                    <tr class="empty-state">
+                        <td colspan="4">No clients connected</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        const adminToken = '{{.Token}}';
+        let ws = null;
+        let clients = [];
+
+        // Initialize WebSocket connection
+        function connectWS() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/admin/ws?token=${adminToken}`);
+
+            ws.onopen = function() {
+                document.getElementById('wsStatus').classList.add('connected');
+                document.getElementById('wsStatusText').textContent = 'Connected';
+                console.log('Admin WebSocket connected');
+
+                // Fetch initial state
+                fetchClients();
+            };
+
+            ws.onclose = function() {
+                document.getElementById('wsStatus').classList.remove('connected');
+                document.getElementById('wsStatusText').textContent = 'Disconnected';
+                console.log('Admin WebSocket disconnected, reconnecting...');
+
+                // Reconnect after 3 seconds
+                setTimeout(connectWS, 3000);
+            };
+
+            ws.onmessage = function(event) {
+                const msg = JSON.parse(event.data);
+                handleWSMessage(msg);
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        // Handle WebSocket messages
+        function handleWSMessage(msg) {
+            switch(msg.type) {
+                case 'client_connected':
+                    clients.push(msg.data);
+                    updateClientsTable();
+                    showToast(`Client connected: ${truncate(msg.data.license_key, 12)}`, 'connected');
+                    break;
+
+                case 'client_disconnected':
+                    clients = clients.filter(c => c.license_key !== msg.data.license_key);
+                    updateClientsTable();
+                    showToast(`Client disconnected: ${truncate(msg.data.license_key, 12)}`, 'disconnected');
+                    break;
+
+                case 'feature_toggled':
+                    document.getElementById(`toggle-${msg.data.feature}`).checked = msg.data.enabled;
+                    break;
+
+                case 'initial_state':
+                    clients = msg.data.clients || [];
+                    updateFeatureToggles(msg.data.features || {});
+                    updateClientsTable();
+                    break;
+            }
+        }
+
+        // Fetch clients from API
+        async function fetchClients() {
+            try {
+                const response = await fetch(`/admin/api/clients?token=${adminToken}`);
+                const data = await response.json();
+                clients = data.clients || [];
+                updateFeatureToggles(data.features || {});
+                updateClientsTable();
+            } catch (error) {
+                console.error('Failed to fetch clients:', error);
+            }
+        }
+
+        // Update feature toggles
+        function updateFeatureToggles(features) {
+            for (const [feature, enabled] of Object.entries(features)) {
+                const toggle = document.getElementById(`toggle-${feature}`);
+                if (toggle) {
+                    toggle.checked = enabled;
+                }
+            }
+        }
+
+        // Update clients table
+        function updateClientsTable() {
+            const tbody = document.getElementById('clientsTable');
+            document.getElementById('clientCount').textContent = clients.length;
+
+            if (clients.length === 0) {
+                tbody.innerHTML = '<tr class="empty-state"><td colspan="4">No clients connected</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = clients.map(client => `
+                <tr>
+                    <td class="truncate" title="${client.license_key}">${truncate(client.license_key, 12)}</td>
+                    <td>${client.member_id || '-'}</td>
+                    <td class="truncate" title="${client.hardware_id}">${truncate(client.hardware_id, 12)}</td>
+                    <td>${formatTime(client.connected_at)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Toggle feature
+        async function toggleFeature(feature, enabled) {
+            try {
+                const response = await fetch('/admin/api/feature', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Token': adminToken
+                    },
+                    body: JSON.stringify({ feature, enabled })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to toggle feature');
+                }
+
+                showToast(`${feature} ${enabled ? 'enabled' : 'disabled'}`, enabled ? 'connected' : 'disconnected');
+            } catch (error) {
+                console.error('Failed to toggle feature:', error);
+                // Revert toggle
+                document.getElementById(`toggle-${feature}`).checked = !enabled;
+                showToast('Failed to toggle feature', 'disconnected');
+            }
+        }
+
+        async function updateConfig(key, value) {
+            try {
+                const response = await fetch('/admin/api/config', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Token': adminToken
+                    },
+                    body: JSON.stringify({ key, value })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to update config');
+                }
+
+                showToast(`${key} set to ${value}`, 'connected');
+            } catch (error) {
+                console.error('Failed to update config:', error);
+                showToast('Failed to update config', 'disconnected');
+            }
+        }
+
+        // Show toast notification
+        function showToast(message, type) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.remove();
+            }, 5000);
+        }
+
+        // Helper functions
+        function truncate(str, len) {
+            if (!str) return '-';
+            return str.length > len ? str.substring(0, len) + '...' : str;
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return '-';
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Start connection
+        connectWS();
+
+        // Refresh clients every 30 seconds as backup
+        setInterval(fetchClients, 30000);
+    </script>
+</body>
+</html>

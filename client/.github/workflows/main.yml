@@ -1,0 +1,259 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  NODE_VERSION: '20'
+  GO_VERSION: '1.24'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    outputs:
+      sha512: ${{ steps.sha.outputs.SHA512 }}
+      version: ${{ steps.version.outputs.VERSION }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Install NSIS
+        run: choco install nsis -y
+
+      - name: Add NSIS to PATH
+        shell: bash
+        run: echo "/c/Program Files (x86)/NSIS" >> $GITHUB_PATH
+
+      - name: Extract and validate version from tag
+        id: version
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Tag must be semver format vX.Y.Z, got: v$VERSION"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Setup Python for Shape3 worker
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build shape3_worker.exe
+        working-directory: shape3_harvester
+        shell: pwsh
+        run: |
+          pip install pyinstaller "camoufox[geoip]>=0.4.0" "curl_cffi>=0.7.0" pywin32 pyvda
+          python patch_corebundle.py
+          pyinstaller `
+            --onefile `
+            --name shape3_worker `
+            --exclude-module tkinter `
+            --exclude-module matplotlib `
+            --exclude-module pandas `
+            --exclude-module scipy `
+            "--add-data=util_hide_vd.py;." `
+            "--add-data=harvest_session.py;." `
+            "--add-data=harvest.py;." `
+            "--add-data=util_hide_window.py;." `
+            --collect-all camoufox `
+            --collect-all browserforge `
+            --collect-all apify_fingerprint_datapoints `
+            --collect-all language_tags `
+            --collect-all certifi `
+            --collect-all numpy `
+            --collect-all curl_cffi `
+            --collect-all playwright `
+            --hidden-import camoufox.async_api `
+            --hidden-import camoufox.sync_api `
+            --hidden-import camoufox.pkgman `
+            --hidden-import playwright.async_api `
+            --hidden-import pyvda `
+            --hidden-import greenlet `
+            --hidden-import pyee `
+            --hidden-import websockets `
+            --noconsole `
+            --noconfirm `
+            shape3_worker.py
+
+      - name: Verify shape3_worker.exe imports
+        working-directory: shape3_harvester
+        shell: pwsh
+        run: |
+          $output = & ".\dist\shape3_worker.exe" "--check" 2>&1 | Out-String
+          Write-Host $output
+          if ($output -match "ModuleNotFoundError|FileNotFoundError|ImportError|Failed to execute script") {
+            Write-Error "shape3_worker.exe failed import check — missing modules or data files"
+            exit 1
+          }
+          Write-Host "shape3_worker.exe import check passed"
+          exit 0
+
+      - name: Embed shape3_worker.exe into Eclipse binary
+        shell: pwsh
+        run: Copy-Item "shape3_harvester\dist\shape3_worker.exe" "internal\embedded\shape3_worker.exe"
+
+      - name: Build login_harvest_worker.exe
+        working-directory: shape3_harvester
+        shell: pwsh
+        run: |
+          pyinstaller `
+            --onefile `
+            --name login_harvest_worker `
+            --exclude-module tkinter `
+            --exclude-module matplotlib `
+            --exclude-module pandas `
+            --exclude-module scipy `
+            "--add-data=util_hide_vd.py;." `
+            "--add-data=util_hide_window.py;." `
+            --collect-all camoufox `
+            --collect-all browserforge `
+            --collect-all apify_fingerprint_datapoints `
+            --collect-all language_tags `
+            --collect-all certifi `
+            --collect-all numpy `
+            --collect-all playwright `
+            --hidden-import camoufox.async_api `
+            --hidden-import camoufox.pkgman `
+            --hidden-import playwright.async_api `
+            --hidden-import greenlet `
+            --hidden-import pyee `
+            --hidden-import websockets `
+            --noconsole `
+            --noconfirm `
+            login_harvest_worker.py
+
+      - name: Verify login_harvest_worker.exe imports
+        working-directory: shape3_harvester
+        shell: pwsh
+        run: |
+          $output = & ".\dist\login_harvest_worker.exe" "--check" 2>&1 | Out-String
+          Write-Host $output
+          if ($output -match "ModuleNotFoundError|FileNotFoundError|ImportError|Failed to execute script") {
+            Write-Error "login_harvest_worker.exe failed import check — missing modules or data files"
+            exit 1
+          }
+          Write-Host "login_harvest_worker.exe import check passed"
+          exit 0
+
+      - name: Embed login_harvest_worker.exe into Eclipse binary
+        shell: pwsh
+        run: Copy-Item "shape3_harvester\dist\login_harvest_worker.exe" "internal\embedded\login_harvest_worker.exe"
+
+      - name: Build chrome_monitor.exe
+        working-directory: shared/pkg/monitor
+        shell: pwsh
+        run: |
+          pip install pyinstaller "tls-client>=1.0"
+          pyinstaller `
+            --onefile `
+            --name chrome_monitor `
+            --exclude-module tkinter `
+            --exclude-module matplotlib `
+            --exclude-module pandas `
+            --exclude-module scipy `
+            --collect-all tls_client `
+            --noconsole `
+            --noconfirm `
+            chrome_monitor.py
+
+      - name: Embed chrome_monitor.exe into Eclipse binary
+        shell: pwsh
+        run: Copy-Item "shared\pkg\monitor\dist\chrome_monitor.exe" "internal\embedded\chrome_monitor.exe"
+
+      - name: Build eclipse_rt.exe
+        working-directory: internal/shape
+        shell: pwsh
+        run: |
+          npm install --omit=dev --no-audit
+          npx pkg shape_svc.js --target node18-win-x64 --no-bytecode --public --public-packages "*" --output eclipse_rt.exe
+
+      - name: Build Windows executable
+        run: wails build -platform windows/amd64 -webview2 embed -o Eclipse.exe -tags embed_shape3 -ldflags "-X main.appVersion=${{ steps.version.outputs.VERSION }}"
+
+      - name: Copy exe to installer directory
+        shell: bash
+        run: |
+          cp "build/bin/Eclipse.exe" "build/windows/installer/Eclipse.exe"
+          cp "internal/shape/eclipse_rt.exe" "build/windows/installer/eclipse_rt.exe"
+
+      - name: Download WebView2 bootstrapper
+        shell: bash
+        run: |
+          curl -Lo "build/windows/installer/MicrosoftEdgeWebview2Setup.exe" \
+            "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+
+      - name: Build NSIS installer
+        working-directory: build/windows/installer
+        shell: pwsh
+        run: |
+          $nsis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+          if (-not $nsis) { $nsis = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          if (-not (Test-Path $nsis)) { $nsis = "C:\ProgramData\chocolatey\bin\makensis.exe" }
+          if (-not (Test-Path $nsis)) { $nsis = "C:\ProgramData\chocolatey\lib\nsis\tools\makensis.exe" }
+          if (-not (Test-Path $nsis)) { $nsis = "C:\ProgramData\chocolatey\lib\NSIS\tools\makensis.exe" }
+          if (-not (Test-Path $nsis)) {
+            # Last resort: search Chocolatey lib tree
+            $found = Get-ChildItem "C:\ProgramData\chocolatey\lib" -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $nsis = $found.FullName }
+          }
+          if (-not $nsis -or -not (Test-Path $nsis)) { Write-Error "makensis.exe not found"; exit 1 }
+          Write-Host "Using NSIS at: $nsis"
+          & $nsis /DVERSION=${{ steps.version.outputs.VERSION }} eclipse.nsi
+
+      - name: Compute SHA512
+        id: sha
+        shell: bash
+        run: |
+          SHA=$(sha512sum "build/windows/installer/Eclipse-Setup-${{ steps.version.outputs.VERSION }}.exe" | awk '{print $1}')
+          echo "SHA512=$SHA" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release and upload Windows installer
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            "build/windows/installer/Eclipse-Setup-${{ steps.version.outputs.VERSION }}.exe" \
+            --generate-notes \
+            --title "Eclipse ${{ github.ref_name }}"
+
+  broadcast:
+    needs: [build-windows]
+    if: needs.build-windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+
+      - name: Notify all connected clients
+        run: |
+          curl -X POST "${{ secrets.RAILWAY_URL }}/admin/broadcast-update" \
+            -H "X-Admin-Token: ${{ secrets.ADMIN_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d "{
+              \"version\": \"${{ steps.version.outputs.VERSION }}\",
+              \"required\": false,
+              \"changelog\": \"New release v${{ steps.version.outputs.VERSION }}\",
+              \"download_url_windows\": \"${{ secrets.RAILWAY_URL }}/api/releases/download?platform=windows&version=${{ steps.version.outputs.VERSION }}\",
+              \"sha512_windows\": \"${{ needs.build-windows.outputs.sha512 }}\"
+            }"

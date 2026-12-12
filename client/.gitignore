@@ -1,0 +1,90 @@
+# Wails
+build/
+frontend/dist/
+
+# Go
+*.exe
+*.exe~
+# Exception: embedded binaries required for go:embed at compile time
+!internal/harvester/ShapeHarvester.exe
+!internal/cookiefarmer/main.exe
+!internal/cookiefarmer/capture-login.exe
+!internal/cookiefarmer/refresh-token.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+logs
+*.log
+
+# Build artifacts
+dist
+dist-ssr
+
+# Local data (user-specific - CRITICAL: never commit)
+shared/data/
+shared/configs/*.json
+task_groups/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS files
+Thumbs.db
+
+# Wails build cache
+wails.json.bak
+go.sum.bak
+
+# Local user data
+config/
+data/
+
+# Backups
+*.backup
+
+# Misc
+nul
+proxiesMain.txt
+package.json.md5
+DEPLOYMENT.txt
+testproxy_bench_test.go
+
+# Local session state (never commit — contains cookies and fingerprint data)
+otp_session_cookies.json
+otp_session_mouse_key.json
+otp_session_shape_params.json
+mouse_tool_key.json
+backup_shared_accounts/
+
+# Stray wails generated output at repo root (real one lives under frontend/)
+/wailsjs/

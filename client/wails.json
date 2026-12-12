@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Eclipse",
+  "outputfilename": "Eclipse",
+  "frontend:dir": ".",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Eclipse Team"
+  },
+  "info": {
+    "companyName": "Eclipse",
+    "productName": "Eclipse",
+    "productVersion": "1.0.0",
+    "comments": "Advanced Automation Tool"
+  }
+}

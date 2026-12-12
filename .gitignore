@@ -1,0 +1,18 @@
+# Binaries & build artifacts
+*.exe
+*.dll
+build/
+dist/
+*.tsbuildinfo
+node_modules/
+
+# Secrets / env
+.env
+*.local
+# API keys are referenced by name only; never commit real values
+
+# Data / captured sessions / accounts
+accounts*.txt
+proxies*.txt
+*.db
+cookies/

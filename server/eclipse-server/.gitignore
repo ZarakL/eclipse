@@ -1,0 +1,28 @@
+# Environment files (CRITICAL - never commit API keys)
+.env
+*.env
+
+# Compiled binary
+eclipse-server
+
+# Go build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Logs
+*.log
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db

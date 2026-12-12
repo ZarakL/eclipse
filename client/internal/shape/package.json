@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "puppeteer-core": "20.9.0"
+  },
+  "pkg": {
+    "targets": ["node18-win-x64"],
+    "outputPath": "."
+  }
+}
